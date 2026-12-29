@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phân tích đánh giá điện thoại</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#1b2430;--mute:#6b7685;--line:#d9dee5;--accent:#3340c9;
+--pos:#1f8a5b;--neu:#8a94a3;--neg:#c9372c;--r:6px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 "Be Vietnam Pro",system-ui,sans-serif}
+header{padding:40px 24px 8px;max-width:1080px;margin:0 auto}
+h1{font-size:clamp(28px,4.5vw,44px);line-height:1.12;margin:0 0 10px;font-weight:800;letter-spacing:-.02em;max-width:18ch}
+header p{margin:0;color:var(--mute);max-width:60ch}
+main{max-width:1080px;margin:0 auto;padding:24px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;align-items:start}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+h2{font-size:15px;margin:0 0 12px;font-weight:600}
+textarea{width:100%;min-height:150px;resize:vertical;border:1px solid var(--line);border-radius:var(--r);padding:12px;font:inherit;color:inherit;background:#fafbfc}
+textarea:focus,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+button{font:inherit;border-radius:var(--r);cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primary:disabled{opacity:.6;cursor:wait}
+.ex{font-size:13px;padding:4px 10px;color:var(--mute)}
+.ex:hover{color:var(--ink);border-color:var(--mute)}
+select{font:inherit;padding:7px 8px;border:1px solid var(--line);border-radius:var(--r);background:#fff;color:inherit;max-width:100%}
+label.m{font-size:14px;color:var(--mute)}
+.status{font-size:13px;color:var(--mute);margin:0}
+.status b{color:var(--ink);font-weight:600}
+details{margin-top:16px;font-size:14px;color:var(--mute)}
+summary{cursor:pointer}
+details input{width:100%;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r);font:inherit}
+.aspects{list-style:none;margin:0;padding:0}
+.aspects li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.aspects li:last-child{border-bottom:0}
+.aspects .name{font-weight:600}
+.aspects li.off .name{color:var(--mute);font-weight:400}
+.scale{display:flex;gap:3px}
+.scale span{font-size:12px;padding:3px 9px;border-radius:3px;background:#eef1f4;color:#a3acb8;min-width:70px;text-align:center}
+.scale span.on.Negative{background:var(--neg);color:#fff}
+.scale span.on.Neutral{background:var(--neu);color:#fff}
+.scale span.on.Positive{background:var(--pos);color:#fff}
+.summary{font-size:15px;margin:0 0 8px}
+.empty{color:var(--mute);margin:0}
+.err{color:var(--neg);font-size:14px;margin:12px 0 0}
+.hist{margin-top:20px}
+.hist ol{margin:0;padding:0;list-style:none}
+.hist li{font-size:14px;padding:8px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}
+.hist li button{border:0;background:none;color:var(--accent);padding:0;text-align:left;cursor:pointer;flex:1}
+.tags{white-space:nowrap;color:var(--mute);font-size:13px}
+@media(prefers-reduced-motion:no-preference){.scale span{transition:background .2s}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Đọc hiểu đánh giá điện thoại theo từng khía cạnh</h1>
+  <p>Dán một nhận xét tiếng Việt. Mô hình cho biết người viết nhắc đến khía cạnh nào và họ hài lòng hay không.</p>
+</header>
+<main>
+  <section>
+    <h2>Nhận xét cần phân tích</h2>
+    <textarea id="text" placeholder="Ví dụ: Thiết kế hiện đại, hiệu năng ổn định, pin lớn"></textarea>
+    <div class="row">
+      <label class="m" for="model">Mô hình</label>
+      <select id="model">
+        <option value="model1" data-label="Model 1 · TF-IDF + Logistic Regression">Model 1 · TF-IDF + Logistic Regression</option>
+        <option value="model2" data-label="Model 2 · BiLSTM">Model 2 · BiLSTM</option>
+        <option value="model3" data-label="Model 3 · BiLSTM + attention">Model 3 · BiLSTM + attention</option>
+        <option value="model3_textcnn" data-label="Model 3b · TextCNN">Model 3b · TextCNN</option>
+      </select>
+    </div>
+    <div class="row">
+      <button class="primary" id="go">Phân tích</button>
+      <button id="clear">Xóa</button>
+    </div>
+    <div class="row" id="examples"></div>
+    <p class="status" id="status" style="margin-top:12px"></p>
+    <details>
+      <summary>Kết nối mô hình</summary>
+      <p>Địa chỉ API nhận POST <code>{"text": "...", "model": "model1"}</code> và trả về <code>{"result": {"BATTERY": "Positive"}}</code>. Nếu không kết nối được, trang chạy chế độ minh họa bằng từ khóa.</p>
+      <input id="api" value="http://localhost:8000/predict" aria-label="Địa chỉ API">
+    </details>
+  </section>
+  <section aria-live="polite">
+    <h2>Kết quả</h2>
+    <p class="summary" id="summary"></p>
+    <ul class="aspects" id="aspects"></ul>
+    <div class="hist" id="hist" hidden><h2>Đã phân tích</h2><ol id="histList"></ol></div>
+  </section>
+</main>
+<script>
+const ASPECTS=[["CAMERA","Camera"],["FEATURES","Tính năng"],["BATTERY","Pin"],["PRICE","Giá"],["GENERAL","Tổng quan"],["SER&ACC","Dịch vụ & phụ kiện"],["PERFORMANCE","Hiệu năng"],["SCREEN","Màn hình"],["DESIGN","Thiết kế"],["STORAGE","Bộ nhớ"]];
+const SENT=[["Negative","Tiêu cực"],["Neutral","Trung lập"],["Positive","Tích cực"]];
+const EXAMPLES=["Thiết kế hiện đại, hiệu năng ổn định, pin lớn","Camera chụp đẹp nhưng pin tụt rất nhanh, giá hơi cao","Màn hình sáng, nhân viên tư vấn nhiệt tình, giao hàng nhanh"];
+const $=id=>document.getElementById(id);
+const history=[];
+
+async function refreshModels(){
+  try{
+    const base=$("api").value.trim().replace(/\/predict\/?$/,"");
+    const d=await (await fetch(base+"/health")).json();
+    [...$("model").options].forEach(o=>{
+      const m=d.models.find(x=>x.id===o.value);
+      const off=!!m&&!m.available;
+      o.disabled=off;
+      o.textContent=o.dataset.label+(off?" (chưa sẵn sàng)":"");
+    });
+    if($("model").selectedOptions[0].disabled){
+      const ok=[...$("model").options].find(o=>!o.disabled);
+      if(ok)$("model").value=ok.value;
+    }
+  }catch(e){}
+}
+
+$("aspects").innerHTML=ASPECTS.map(([k,v])=>`<li class="off" data-k="${k}"><span class="name">${v}</span><span class="scale">${SENT.map(([s,l])=>`<span class="${s}">${l}</span>`).join("")}</span></li>`).join("");
+$("examples").innerHTML=EXAMPLES.map((e,i)=>`<button class="ex" data-i="${i}">${e}</button>`).join("");
+$("examples").onclick=e=>{const b=e.target.closest("[data-i]");if(b){$("text").value=EXAMPLES[b.dataset.i];run()}};
+
+function render(result){
+  let n=0;
+  document.querySelectorAll("#aspects li").forEach(li=>{
+    const s=result[li.dataset.k];
+    li.classList.toggle("off",!s);
+    li.querySelectorAll(".scale span").forEach(sp=>sp.classList.toggle("on",sp.classList.contains(s)));
+    if(s)n++;
+  });
+  const c={Positive:0,Neutral:0,Negative:0};Object.values(result).forEach(s=>c[s]++);
+  $("summary").textContent=n?`Nhắc đến ${n} khía cạnh: ${c.Positive} tích cực, ${c.Neutral} trung lập, ${c.Negative} tiêu cực.`:"Không phát hiện khía cạnh nào trong nhận xét này.";
+}
+
+// Chế độ minh họa: tách vế câu, khớp từ khóa, chấm điểm từ cảm xúc
+const KW={CAMERA:["camera","chụp","ảnh","selfie","quay"],FEATURES:["tính năng","vân tay","face id","5g","sạc nhanh","nfc"],BATTERY:["pin","sạc","tụt"],PRICE:["giá","tiền","rẻ","đắt","phải chăng"],GENERAL:["máy","điện thoại","sản phẩm"],"SER&ACC":["nhân viên","tư vấn","giao hàng","bảo hành","phụ kiện","shop","cửa hàng"],PERFORMANCE:["mượt","lag","giật","hiệu năng","chip","chơi game","nóng"],SCREEN:["màn hình","màn","độ sáng","hiển thị"],DESIGN:["thiết kế","kiểu dáng","mỏng","nhẹ","đẹp","viền"],STORAGE:["bộ nhớ","dung lượng","ram","rom"]};
+const POS=["tốt","đẹp","ổn","mượt","nhanh","sáng","lớn","trâu","nhiệt tình","hiện đại","hài lòng","rẻ","phải chăng","xịn","ok"];
+const NEG=["tệ","kém","chậm","lag","giật","nóng","tụt","đắt","cao","yếu","hỏng","lỗi","thất vọng","mờ"];
+function demo(text){
+  const out={},t=text.toLowerCase();
+  t.split(/[,.;!\n]|\bnhưng\b|\bnhưng mà\b|\bvà\b/).forEach(cl=>{
+    const hit=(w)=>cl.includes(w);
+    const p=POS.filter(hit).length,g=NEG.filter(hit).length;
+    for(const [a,ws] of Object.entries(KW)){
+      if(a==="GENERAL")continue;
+      if(ws.some(hit))out[a]=p>g?"Positive":g>p?"Negative":"Neutral";
+    }
+  });
+  return out;
+}
+
+async function predict(text){
+  try{
+    const r=await fetch($("api").value.trim(),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,model:$("model").value})});
+    if([400,404,500,503].includes(r.status)){
+      const e=await r.json().catch(()=>({}));
+      return {error:e.detail||("Lỗi "+r.status)};
+    }
+    if(!r.ok)throw new Error(r.status);
+    const d=await r.json();
+    return {result:d.result||{},demo:false};
+  }catch(e){
+    return {result:demo(text),demo:true};
+  }
+}
+
+async function run(){
+  const text=$("text").value.trim();
+  if(!text){$("status").innerHTML="Hãy nhập một nhận xét trước khi phân tích.";return}
+  $("go").disabled=true;$("status").textContent="Đang phân tích…";
+  const {result,demo:isDemo,error}=await predict(text);
+  if(error){$("status").textContent=error;$("go").disabled=false;return}
+  render(result);
+  $("status").innerHTML=isDemo?"<b>Chế độ minh họa:</b> không kết nối được API, kết quả chỉ dựa trên từ khóa.":"Kết quả từ "+$("model").selectedOptions[0].dataset.label+".";
+  history.unshift({text,result});if(history.length>8)history.pop();
+  $("hist").hidden=false;
+  $("histList").innerHTML=history.map((h,i)=>`<li><button data-h="${i}">${h.text.replace(/</g,"&lt;")}</button><span class="tags">${Object.keys(h.result).length} khía cạnh</span></li>`).join("");
+  $("go").disabled=false;
+}
+$("histList").onclick=e=>{const b=e.target.closest("[data-h]");if(b){const h=history[b.dataset.h];$("text").value=h.text;render(h.result)}};
+$("go").onclick=run;$("api").onchange=refreshModels;refreshModels();
+$("clear").onclick=()=>{$("text").value="";$("summary").textContent="";render({});$("status").textContent=""};
+$("text").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey))run()});
+render({});$("summary").textContent="Nhập nhận xét ở bên trái để xem 10 khía cạnh được chấm như thế nào.";
+</script>
+</body>
+</html>
